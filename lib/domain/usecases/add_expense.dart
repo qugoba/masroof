@@ -62,8 +62,7 @@ class AddExpense {
     final when = date ?? now;
     final today = DateTime(now.year, now.month, now.day);
     if (DateTime(when.year, when.month, when.day).isAfter(today)) {
-      throw const ExpenseValidationException(
-          'Date cannot be in the future.');
+      throw const ExpenseValidationException('Date cannot be in the future.');
     }
 
     final expense = Expense(
