@@ -82,7 +82,17 @@ invented. Where a step produced no problems, the entry says so.
       Code page has moved from docs.anthropic.com to
       `https://code.claude.com/docs/en/overview` (title "Overview"); the
       new URL is used. The IEEE Xplore page confirmed pages 754–768 for
-      Pearce et al. All other titles matched.
+      Pearce et al. All other titles matched. The two statistics quoted in
+      the report (≈40% vulnerable programs; 55.8% faster) were checked
+      against the arXiv abstracts.
+  11. Report: Claude Code drafted the text and generated
+      `report/202513056-Task2.docx` with `report/build_report.py`
+      (python-docx) and Figure 1 with `report/make_figures.py`
+      (matplotlib). Word's PDF export gives 6 pages. Two layout problems
+      were fixed after looking at the PDF: a code snippet split across two
+      pages, and a screenshot that showed part of the keyboard. The two
+      places that only Anas can fill in (the free tool and its review) are
+      highlighted in yellow in the report.
 
 ## <date> — <free tool name> (free) — TO BE FILLED IN BY ANAS
 - Purpose: review
