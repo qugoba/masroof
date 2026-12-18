@@ -1,16 +1,27 @@
-# masroof
+# Masroof (مصروف)
 
-A new Flutter project.
+An offline-first Flutter expense tracker built for **ITCS4326 – Task 2** (Al-Azhar University – Gaza) by **Anas Akram Mohammed Shakshak** (`202513056`).
 
-## Getting Started
+## Architecture & Patterns
 
-This project is a starting point for a Flutter application.
+- **Clean Architecture** (`lib/domain`, `lib/data`, `lib/presentation`) with strict inward dependencies enforced by `tool/check_layers.sh`.
+- **MVVM with Unidirectional Data Flow** (`ExpensesViewModel`, immutable `ExpensesUiState`, sealed `ExpensesEvent`).
+- **Offline-First Repository Pattern** (`OfflineFirstExpenseRepository`) with SQLite (`sqflite`) as the single source of truth, tombstone soft-deletes, and last-write-wins sync.
+- **Dependency Injection** via `Provider` in `lib/main.dart` (composition root).
+- **Declarative UI with State Hoisting** (`ExpensesScreen` is a stateless widget driven purely by state and callbacks).
 
-A few resources to get you started if this is your first Flutter project:
+## Running & Verifying
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+```bash
+flutter pub get
+flutter analyze          # No issues found
+flutter test             # 58 passing unit & widget tests
+bash tool/check_layers.sh
+flutter run
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Documentation
+
+- Report: [`report/202513056-Task2.docx`](report/202513056-Task2.docx)
+- AI Usage Log: [`AI_USE_LOG.md`](AI_USE_LOG.md)
+- Manual Emulator Test Log: [`report/manual_test_results.md`](report/manual_test_results.md)
