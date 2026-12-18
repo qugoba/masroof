@@ -105,6 +105,8 @@ class _AddExpenseFormState extends State<_AddExpenseForm> {
               children: [
                 for (final c in ExpenseCategory.values)
                   ChoiceChip(
+                    // The default checkmark is drawn over the avatar icon.
+                    showCheckmark: false,
                     avatar: Icon(c.icon, size: 18, color: c.color),
                     label: Text(c.label),
                     selected: state.category == c,
