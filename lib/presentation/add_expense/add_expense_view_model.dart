@@ -59,6 +59,7 @@ class AddExpenseViewModel extends ChangeNotifier {
 
   late AddExpenseUiState _state;
   AddExpenseUiState get state => _state;
+  bool _disposed = false;
 
   // Editing any field clears the previous error message.
   void onTitleChanged(String value) =>
@@ -102,7 +103,14 @@ class AddExpenseViewModel extends ChangeNotifier {
   }
 
   void _emit(AddExpenseUiState next) {
+    if (_disposed) return;
     _state = next;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

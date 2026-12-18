@@ -29,7 +29,9 @@ class OfflineFirstExpenseRepository implements ExpenseRepository {
   final _changes = StreamController<void>.broadcast();
   Future<SyncResult>? _syncInProgress;
 
-  void _notifyChanged() => _changes.add(null);
+  void _notifyChanged() {
+    if (!_changes.isClosed) _changes.add(null);
+  }
 
   Future<List<Expense>> _visibleExpenses() async {
     final rows = await _local.getAll();
@@ -43,17 +45,27 @@ class OfflineFirstExpenseRepository implements ExpenseRepository {
   Stream<List<Expense>> watchAll() {
     late final StreamController<List<Expense>> controller;
     StreamSubscription<void>? changesSub;
+    var generation = 0;
 
     Future<void> emit() async {
-      final items = await _visibleExpenses();
-      if (!controller.isClosed) controller.add(items);
+      final myGen = ++generation;
+      try {
+        final items = await _visibleExpenses();
+        if (!controller.isClosed && myGen == generation) {
+          controller.add(items);
+        }
+      } catch (e, st) {
+        if (!controller.isClosed && myGen == generation) {
+          controller.addError(e, st);
+        }
+      }
     }
 
     controller = StreamController<List<Expense>>(
       onListen: () {
         // Subscribe to changes before the first read so no change is missed.
-        changesSub = _changes.stream.listen((_) => emit());
-        emit();
+        changesSub = _changes.stream.listen((_) => unawaited(emit()));
+        unawaited(emit());
       },
       onCancel: () => changesSub?.cancel(),
     );
@@ -110,7 +122,10 @@ class OfflineFirstExpenseRepository implements ExpenseRepository {
           pushed++;
         } else if (row.syncState == SyncState.pendingDelete) {
           await _remote.delete(row.id);
-          await _local.remove(row.id);
+          final current = await _local.getById(row.id);
+          if (current != null && current.syncState == SyncState.pendingDelete) {
+            await _local.remove(row.id);
+          }
           pushed++;
         }
       }

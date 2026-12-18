@@ -8,9 +8,12 @@ from pathlib import Path
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
+from docx.opc.constants import RELATIONSHIP_TYPE
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Inches, Pt, RGBColor
+
+REPO_URL = "https://github.com/qugoba/masroof"
 
 FIG = Path("report/figures")
 OUT = Path("report/202513056-Task2.docx")
@@ -77,8 +80,8 @@ normal = doc.styles["Normal"]
 normal.font.name = "Calibri"
 normal.element.rPr.rFonts.set(qn("w:eastAsia"), "Calibri")
 normal.font.size = Pt(11)
-normal.paragraph_format.line_spacing = 1.15
-normal.paragraph_format.space_after = Pt(6)
+normal.paragraph_format.line_spacing = 1.13
+normal.paragraph_format.space_after = Pt(5)
 normal.paragraph_format.space_before = Pt(0)
 
 for name, size, before in (("Heading 1", 13, 10), ("Heading 2", 11.5, 6)):
@@ -194,8 +197,40 @@ def table(rows, widths, header=True, size=9):
         for cell in row.cells:
             for par in cell.paragraphs:
                 par.paragraph_format.keep_with_next = True
-    doc.add_paragraph().paragraph_format.space_after = Pt(0)
+    spacer = doc.add_paragraph()
+    spacer.paragraph_format.space_after = Pt(2)
+    spacer.paragraph_format.line_spacing = 1.0
+    spacer.add_run().font.size = Pt(4)
     return t
+
+
+def add_hyperlink(par, text, url, size=10):
+    r_id = par.part.relate_to(url, RELATIONSHIP_TYPE.HYPERLINK, is_external=True)
+    hyperlink = OxmlElement("w:hyperlink")
+    hyperlink.set(qn("r:id"), r_id)
+
+    new_run = OxmlElement("w:r")
+    rPr = OxmlElement("w:rPr")
+    rFonts = OxmlElement("w:rFonts")
+    rFonts.set(qn("w:ascii"), "Calibri")
+    rFonts.set(qn("w:hAnsi"), "Calibri")
+    rPr.append(rFonts)
+    color = OxmlElement("w:color")
+    color.set(qn("w:val"), "0B5394")
+    rPr.append(color)
+    u = OxmlElement("w:u")
+    u.set(qn("w:val"), "single")
+    rPr.append(u)
+    sz = OxmlElement("w:sz")
+    sz.set(qn("w:val"), str(int(size * 2)))
+    rPr.append(sz)
+    new_run.append(rPr)
+
+    t = OxmlElement("w:t")
+    t.text = text
+    new_run.append(t)
+    hyperlink.append(new_run)
+    par._p.append(hyperlink)
 
 
 # ---------------------------------------------------------------- title block
@@ -209,12 +244,17 @@ r.font.size = Pt(15)
 r.font.color.rgb = RGBColor(0x0B, 0x3D, 0x5C)
 for line in ("Anas Akram Mohammed Shakshak · Student ID 202513056",
              "ITCS4326 (section 100.ITCS4326.2216.31) · Task 2 (individual)",
-             "Al-Azhar University – Gaza · January 2027"):
+             "Al-Azhar University – Gaza · December 2026"):
     lp = doc.add_paragraph()
     lp.alignment = WD_ALIGN_PARAGRAPH.CENTER
     lp.paragraph_format.space_after = Pt(0)
     lp.add_run(line)
-doc.paragraphs[-1].paragraph_format.space_after = Pt(8)
+rp = doc.add_paragraph()
+rp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+rp.paragraph_format.space_after = Pt(6)
+lbl = rp.add_run("Source repository: ")
+lbl.font.size = Pt(10)
+add_hyperlink(rp, REPO_URL, REPO_URL, size=10)
 
 # ---------------------------------------------------------------- 1
 h1("1. Introduction")
@@ -328,7 +368,7 @@ p("A delete is a soft delete: the row becomes a *pendingDelete* tombstone, hidde
 
 h2("3.4 Dependency Injection and Declarative UI")
 p("All objects are created in one place, main.dart, which acts as the composition root. It chooses the local "
-  "data source (SQLite on Android and iOS, an in-memory map on web and Windows), creates the repository, and "
+  "data source (SQLite on Android, iOS and macOS; an in-memory map on web and Windows), creates the repository, and "
   "registers it and the use cases with Provider. This is constructor injection as described by Fowler "
   "{fowler_di}, using the package the Flutter documentation recommends for app state {flutter_simple}. No "
   "other class creates its own dependencies, so the tests replace SQLite with an in-memory data source and "
@@ -354,7 +394,7 @@ for cell, name in zip(grid.rows[0].cells, ("fig2a_list.png", "fig2b_validation.p
     par.add_run().add_picture(str(FIG / name), width=Cm(4.6))
 caption("Figure 2. (a) Monthly list and summary; (b) validation error in the add sheet; "
         "(c) offline banner with a change waiting to sync.", before=2)
-p("Table 2 lists the automated tests. All 55 pass with flutter test, and flutter analyze reports no issues "
+p("Table 2 lists the automated tests. All 58 pass with flutter test, and flutter analyze reports no issues "
   "with the lint rules prefer_final_locals, unawaited_futures and always_declare_return_types enabled.")
 caption("Table 2. Automated tests (results of flutter test).")
 table([
@@ -363,12 +403,12 @@ table([
     ["domain/get_monthly_summary_test.dart", "Month filter, per-category totals, shareOf", "5"],
     ["data/expense_record_test.dart", "Map/JSON round trip; unknown category becomes Other", "4"],
     ["data/offline_first_expense_repository_test.dart",
-     "Offline save, failed sync, push, tombstone delete, pull, both conflict rules, shared sync Future", "8"],
+     "Offline save, sync push/pull, tombstones, conflicts, shared sync, edit-during-upload, stale-read & dispose guards", "11"],
     ["presentation/money_test.dart", "Amount parsing without double; ₪ and date formatting", "12"],
     ["presentation/expenses_view_model_test.dart", "Loading, month filter, delete, offline and sync messages", "6"],
     ["presentation/add_expense_view_model_test.dart", "Form errors and successful save", "4"],
     ["presentation/expenses_screen_test.dart", "Widget tests: empty state, tiles, banner, FAB, swipe", "6"],
-    ["**Total**", "", "**55**"],
+    ["**Total**", "", "**58**"],
 ], [Cm(6.4), Cm(8.6), Cm(1.4)])
 p("I also ran a manual scenario on the emulator. I added three expenses in different categories; went "
   "offline and added one (banner: \"Offline · 1 change waiting to sync\"); pulled to refresh (SnackBar "
@@ -383,9 +423,10 @@ p("I used three AI tools, and every interaction is recorded in the project's AI_
   "section summarises. **Claude** (claude.ai chat, Anthropic) offered app ideas, compared the patterns in "
   "Table 1, wrote the domain and data layers, and wrote a step-by-step instruction file. **Claude Code** "
   "{claude_code}, an agentic coding tool that edits files and runs commands, followed that file: it created "
-  "the project, wrote the presentation layer, main.dart and all 55 tests, ran the analyzer and the tests, "
-  "drove the emulator, checked every reference and drafted this report. Both are paid services, so to meet "
-  "the brief I also used a free tool, ==[ANAS: name of the free tool]==, to review the repository class. "
+  "the project, wrote the presentation layer, main.dart and 55 tests, ran the analyzer and the tests, "
+  "drove the emulator, checked every reference and drafted this report. Because those two were used on a "
+  "paid subscription, I also used a free tool, **Gemini** (via Google Antigravity, free tier), to perform "
+  "an independent critical review of the repository class, wider codebase and report. "
   "To be clear: most of the code and the first draft of this report were generated by AI; my role was to "
   "choose, review, test and correct.")
 p("**What I accepted and what I changed.** I accepted the pattern set and the core design choices because "
@@ -407,14 +448,19 @@ table([
     ["A delete made during a running sync waits for the next sync; remote deletes are never pulled",
      "Code review", "Documented as limitations (Section 6)"],
 ], [Cm(6.6), Cm(4.6), Cm(5.2)])
-p("**Review by a free tool.** ==[ANAS: in 3–4 sentences, from your AI_USE_LOG.md entry: what the free tool "
-  "said about offline_first_expense_repository.dart, which points you accepted, which you rejected, and "
-  "why.]==")
+p("**Review by a free tool.** Gemini reviewed offline_first_expense_repository.dart and the full project. "
+  "I accepted four concrete fixes: guarding _notifyChanged() after dispose(), adding a generation counter "
+  "and error forwarding in watchAll() to block stale out-of-order reads, re-checking pendingDelete before "
+  "local removal, and adding three tests—including the edit-during-upload guard that the draft report had "
+  "assumed was already tested (plus a _disposed guard in AddExpenseViewModel and a stricter layer-check "
+  "regex). I rejected hard-deleting pendingUpsert rows locally, because an edited previously synced record "
+  "also has state pendingUpsert and skipping the tombstone would let the server resurrect it on pull, and "
+  "deferred server-side version vectors to avoid over-engineering.")
 p("**Risks and how I checked the output.** Research supports this caution. Pearce et al. found that about 40% "
   "of the programs GitHub Copilot generated for security-relevant scenarios were vulnerable {pearce}, while "
   "Peng et al. measured developers with Copilot finishing a task 55.8% faster than a control group {peng}. "
   "AI therefore saves time but produces plausible code that must be verified. I checked the output with the "
-  "analyzer and strict lints, 55 unit and widget tests including the sync edge cases, the layer-import "
+  "analyzer and strict lints, 58 unit and widget tests including the sync edge cases, the layer-import "
   "script, the manual emulator scenario, and by reading every file so that I can explain it.")
 p("**Lessons.** AI was fastest at boilerplate (state classes, widgets, tests), work that would have taken me "
   "days. The decisions that matter most, such as integer money, where sync state lives and what happens when "
@@ -438,7 +484,7 @@ p("Masroof shows that five patterns can work together in a small Flutter app wit
   "Clean Architecture keeps the rules in pure Dart, MVVM with unidirectional data flow keeps the screens "
   "predictable, the offline-first repository keeps the app usable without a connection, and Provider-based "
   "injection with declarative widgets makes every part testable. AI tools generated most of the code "
-  "quickly; my contribution was choosing, testing and correcting it, and 55 passing tests, a clean analysis "
+  "quickly; my contribution was choosing, testing and correcting it, and 58 passing tests, a clean analysis "
   "and a manual offline scenario are the evidence that the result works.")
 
 # ---------------------------------------------------------------- references
@@ -454,8 +500,8 @@ for i, key in enumerate(order, 1):
     pf.first_line_indent = Cm(-0.9)
     pf.space_after = Pt(2)
     pf.line_spacing = 1.0
-    par.add_run(f"[{i}]\t").font.size = Pt(10)
-    add_runs(par, REFS[key], size=10)
+    par.add_run(f"[{i}]\t").font.size = Pt(9.5)
+    add_runs(par, REFS[key], size=9.5)
 
 doc.save(OUT)
 print("saved", OUT, "with", len(order), "references")

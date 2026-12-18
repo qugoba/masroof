@@ -94,10 +94,36 @@ invented. Where a step produced no problems, the entry says so.
       places that only Anas can fill in (the free tool and its review) are
       highlighted in yellow in the report.
 
-## <date> — <free tool name> (free) — TO BE FILLED IN BY ANAS
-- Purpose: review
-- What I asked (1–2 lines): critical review of
-  `lib/data/repositories/offline_first_expense_repository.dart`
+## 2026-12-18 — Gemini (Google Antigravity, free tier)
+- Purpose: critical code review of `offline_first_expense_repository.dart`,
+  full codebase and report audit against the Task 2 rubric, and targeted fixes.
+- What I asked (1–2 lines): review the submission against the Task 2 brief,
+  perform a critical review of
+  `lib/data/repositories/offline_first_expense_repository.dart`, fix real bugs,
+  and finalize the report within the 6-page limit.
 - What it produced:
-- What I accepted:
+  1. Identified four issues in `offline_first_expense_repository.dart`:
+     `_notifyChanged()` could throw `StateError` if invoked after `dispose()`;
+     `watchAll()` had no ordering guard against out-of-order stale reads and
+     did not forward read errors to the stream; `pendingDelete` lacked an
+     in-flight state re-check before `_local.remove(row.id)`; and the
+     edit-during-upload guard had no unit test despite being claimed as tested.
+  2. Flagged two wider issues: `AddExpenseViewModel` lacked a `_disposed`
+     guard (unlike `ExpensesViewModel`), and `tool/check_layers.sh` allowed
+     `../../` imports inside `lib/domain/`.
+  3. Noted minor report mismatches (`macOS` omitted from the `sqflite` list,
+     title date vs. December 2026 screenshots/references) and filled the
+     Section 5 placeholders.
+- What I accepted: all four repository fixes plus three new unit tests
+  (total tests: 58), the `_disposed` guard in `AddExpenseViewModel`, the
+  stricter `tool/check_layers.sh` regex, and the report updates. Verified with
+  `flutter analyze` (No issues found), `flutter test` (58/58 passed),
+  `tool/check_layers.sh` (Layer check passed), and MS Word PDF export (6 pages).
 - What was wrong or what I changed, and why:
+  - Rejected hard-deleting `pendingUpsert` rows locally without creating a
+    tombstone, because an edited previously-synced expense also has state
+    `pendingUpsert`; skipping the tombstone would leave a stale copy on the
+    server that would reappear on the next pull.
+  - Rejected adding server-side tombstones / version vectors now, because it
+    would over-engineer a two-screen prototype with a simulated backend;
+    kept as documented limitations in Section 6.

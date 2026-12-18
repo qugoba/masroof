@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:masroof/data/datasources/local/expense_local_data_source.dart';
 import 'package:masroof/data/datasources/remote/expense_remote_data_source.dart';
@@ -142,4 +144,115 @@ void main() {
     expect(identical(first, second), isTrue);
     expect((await first).pushed, 1);
   });
+
+  test('9. an edit made while an upload is in flight stays pendingUpsert',
+      () async {
+    var now = fixedNow;
+    final uploadGate = Completer<void>();
+    final slowRemote =
+        _GatedRemoteDataSource(onUpsert: () => uploadGate.future);
+    final repo = OfflineFirstExpenseRepository(
+      local: local,
+      remote: slowRemote,
+      clock: () => now,
+    );
+    addTearDown(repo.dispose);
+
+    await repo.save(makeExpense('a', title: 'v1'));
+    final syncFuture = repo.sync();
+    await settle();
+
+    // User edits the same expense while v1 is still uploading.
+    now = fixedNow.add(const Duration(seconds: 5));
+    await repo.save(makeExpense('a', title: 'v2'));
+
+    uploadGate.complete();
+    await syncFuture;
+
+    final stored = await local.getById('a');
+    expect(stored?.title, 'v2');
+    expect(stored?.syncState, SyncState.pendingUpsert);
+    expect(await repo.pendingChangesCount(), 1);
+  });
+
+  test('10. watchAll drops an out-of-order stale read', () async {
+    final firstReadGate = Completer<void>();
+    final gatedLocal = _OutOfOrderLocalDataSource(firstReadGate: firstReadGate);
+    final repo = OfflineFirstExpenseRepository(
+      local: gatedLocal,
+      remote: remote,
+      clock: fixedClock,
+    );
+    addTearDown(repo.dispose);
+
+    final emissions = <List<Expense>>[];
+    final sub = repo.watchAll().listen(emissions.add);
+    await settle();
+
+    // Save triggers a second read that completes immediately.
+    await repo.save(makeExpense('a', title: 'Fresh'));
+    await settle();
+    expect(emissions.last.map((e) => e.id), ['a']);
+
+    // Now let the older initial empty read finish; it must NOT overwrite ['a'].
+    firstReadGate.complete();
+    await settle();
+    expect(emissions.length, 1);
+    expect(emissions.last.map((e) => e.id), ['a']);
+    await sub.cancel();
+  });
+
+  test('11. dispose during an in-flight sync does not throw StateError',
+      () async {
+    final uploadGate = Completer<void>();
+    final slowRemote =
+        _GatedRemoteDataSource(onUpsert: () => uploadGate.future);
+    final repo = OfflineFirstExpenseRepository(
+      local: local,
+      remote: slowRemote,
+      clock: fixedClock,
+    );
+
+    await repo.save(makeExpense('a'));
+    final syncFuture = repo.sync();
+    await settle();
+
+    await repo.dispose();
+    uploadGate.complete();
+    await expectLater(syncFuture, completes);
+  });
+}
+
+class _GatedRemoteDataSource implements ExpenseRemoteDataSource {
+  _GatedRemoteDataSource({required this.onUpsert});
+
+  final Future<void> Function() onUpsert;
+  final Map<String, Map<String, Object?>> _store = {};
+
+  @override
+  Future<void> upsert(Map<String, Object?> json) async {
+    await onUpsert();
+    _store[json['id']! as String] = Map.of(json);
+  }
+
+  @override
+  Future<void> delete(String id) async => _store.remove(id);
+
+  @override
+  Future<List<Map<String, Object?>>> fetchAll() async => _store.values.toList();
+}
+
+class _OutOfOrderLocalDataSource extends InMemoryExpenseLocalDataSource {
+  _OutOfOrderLocalDataSource({required this.firstReadGate});
+
+  final Completer<void> firstReadGate;
+  var _reads = 0;
+
+  @override
+  Future<List<ExpenseRecord>> getAll() async {
+    final call = ++_reads;
+    final snapshot = await super.getAll();
+    if (call == 1) await firstReadGate.future;
+    return snapshot;
+  }
 }

@@ -3,8 +3,8 @@
 #   bash tool/check_layers.sh
 status=0
 
-# domain/ may import only dart: libraries and other domain files.
-bad=$(grep -rnE "^import " lib/domain | grep -vE "import '(dart:|\.\./|[a-z_]+\.dart')")
+# domain/ may import only dart: libraries and files inside domain/ (never ../../).
+bad=$(grep -rnE "^import " lib/domain | grep -vE "import '(dart:|(\.\./)?(entities|repositories|usecases)/|[a-z_]+\.dart')")
 if [ -n "$bad" ]; then echo "domain imports something outside domain:"; echo "$bad"; status=1; fi
 
 # presentation/ must never import data/.
